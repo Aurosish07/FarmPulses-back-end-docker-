@@ -1,34 +1,43 @@
+version: "3.9"
+
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: farmapp-backend
     ports:
       - "9000:9000"
-    command: python manage.py runserver 0.0.0.0:9000
-    environment:
-      - PG_USER=${PG_USER}
-      - PG_PASSWORD=${PG_PASSWORD}
-      - PG_DB=${PG_DB}
+    command: >
+      sh -c "
+      python manage.py migrate &&
+      python manage.py runserver 0.0.0.0:9000
+      "
     env_file:
       - .env
     depends_on:
       - db
-    volumes:
-      - .:/app
+    restart: unless-stopped
 
   db:
     image: postgres:17
+    container_name: farmapp-db
     environment:
-      - POSTGRES_DB=${PG_DB}
-      - POSTGRES_USER=${PG_USER}
-      - POSTGRES_PASSWORD=${PG_PASSWORD}
+      POSTGRES_DB: ${PG_DB}
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
     volumes:
-      - ./db-data:/var/lib/postgresql/data
-  
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
   adminer:
     image: adminer
+    container_name: farmapp-adminer
     ports:
       - "8001:8080"
     depends_on:
       - db
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
