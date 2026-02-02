@@ -169,6 +169,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# CSRF trusted origins for frontend
+CSRF_TRUSTED_ORIGINS = [
+    "https://farm-pulses-front-end.vercel.app",
+]
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
