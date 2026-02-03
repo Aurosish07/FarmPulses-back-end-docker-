@@ -21,14 +21,119 @@ from .validators import (
     validate_voter_id,
     validate_phone_number
 )
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+from rest_framework.views import APIView
 
-class ContactPagination(PageNumberPagination):
-    page_size = 10
-    page_size_query_param = 'page_size'
-    max_page_size = 100
+
+@method_decorator(csrf_exempt, name='dispatch')
+class LoginView(APIView):
+    def post(self, request):
+        email = request.data.get("email")
+        password = request.data.get("password")
+
+        if not email or not password:
+            return Response({"error": "Email and password are required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        email = email.lower()
+        user = CustomUser.objects.filter(email=email).first()
+
+        if not user:
+            return Response({"error": "User with this email does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        if not user.check_password(password):
+            return Response({"error": "Incorrect password"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        # Check if user is deactivated
+        if not user.is_active:
+            return Response({
+                "error": "Your account has been deactivated. Please contact your administrator for assistance."
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        refresh = RefreshToken.for_user(user)
+        
+        # Prepare full user details
+        user_data = {
+            "id": user.id,
+            "email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "dob": user.dob.isoformat() if user.dob else None,
+            "gender": user.gender,
+            "address": user.address,
+            "identity_number": user.identity_number,
+            "proof_type": user.proof_type,
+            "contact1": user.contact1,
+            "contact2": user.contact2,
+            "emergency_contact": user.emergency_contact,
+            "role": user.role,
+            "date_of_joining": user.date_of_joining.isoformat() if user.date_of_joining else None,
+            "date_joined": user.date_joined.isoformat() if user.date_joined else None,
+            "is_active": user.is_active,
+            "is_staff": user.is_staff,
+            "is_superuser": user.is_superuser,
+        }
+        
+        # Prepare base response data
+        response_data = {
+            "refresh": str(refresh),
+            "access": str(refresh.access_token),
+            "role": user.role,
+            "user": user_data  # Full user details here
+        }
+
+        # Check if user is not admin and get farm assignments
+        if user.role != 'admin':
+            try:
+                from farms.models import FarmUser
+                
+                farm_users = FarmUser.objects.filter(user=user).select_related('farm')
+                
+                if farm_users.exists():
+                    farms = []
+                    for farm_user in farm_users:
+                        farm_data = {
+                            "id": farm_user.farm.id,
+                            "name": farm_user.farm.name,
+                            "user_role": getattr(farm_user, 'role', 'employee'),
+                            "farm_user_id": farm_user.id,
+                            "is_active": getattr(farm_user.farm, 'is_active', True),
+                        }
+                        
+                        # Add optional farm fields if they exist
+                        optional_fields = ['location', 'plus_code', 'description', 'area', 'crop_type']
+                        for field in optional_fields:
+                            if hasattr(farm_user.farm, field):
+                                farm_data[field] = getattr(farm_user.farm, field, '')
+                        
+                        farms.append(farm_data)
+                    
+                    response_data["farms"] = farms
+                    response_data["total_farms"] = len(farms)
+                    
+                    # Set default farm if only one exists
+                    if len(farms) == 1:
+                        response_data["default_farm_id"] = farms[0]["id"]
+                        
+                else:
+                    response_data["farms"] = []
+                    response_data["total_farms"] = 0
+                    response_data["message"] = "No farms assigned to this user. Please contact your administrator."
+                    
+            except Exception as e:
+                # Handle any import or database errors gracefully
+                response_data["farms"] = []
+                response_data["error"] = "Unable to fetch farm assignments"
+                print(f"Error fetching farms for user {user.id}: {str(e)}")
+
+        else:
+            # For admin users, you might want to return all farms or none
+            response_data["is_admin"] = True
+
+        return Response(response_data, status=status.HTTP_200_OK)
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def create_user(request):
     """API to create a new user (admin only) with all fields."""
     if request.user.role != "admin":
@@ -230,112 +335,6 @@ def create_user(request):
         },
         status=status.HTTP_201_CREATED,
     )
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def login_user(request):
-    email = request.data.get("email")
-    password = request.data.get("password")
-
-    if not email or not password:
-        return Response({"error": "Email and password are required"}, status=status.HTTP_400_BAD_REQUEST)
-
-    email = email.lower()
-    user = CustomUser.objects.filter(email=email).first()
-
-    if not user:
-        return Response({"error": "User with this email does not exist"}, status=status.HTTP_404_NOT_FOUND)
-
-    if not user.check_password(password):
-        return Response({"error": "Incorrect password"}, status=status.HTTP_401_UNAUTHORIZED)
-
-    # Check if user is deactivated
-    if not user.is_active:
-        return Response({
-            "error": "Your account has been deactivated. Please contact your administrator for assistance."
-        }, status=status.HTTP_403_FORBIDDEN)
-
-    refresh = RefreshToken.for_user(user)
-    
-    # Prepare full user details
-    user_data = {
-        "id": user.id,
-        "email": user.email,
-        "first_name": user.first_name,
-        "last_name": user.last_name,
-        "dob": user.dob.isoformat() if user.dob else None,
-        "gender": user.gender,
-        "address": user.address,
-        "identity_number": user.identity_number,
-        "proof_type": user.proof_type,
-        "contact1": user.contact1,
-        "contact2": user.contact2,
-        "emergency_contact": user.emergency_contact,
-        "role": user.role,
-        "date_of_joining": user.date_of_joining.isoformat() if user.date_of_joining else None,
-        "date_joined": user.date_joined.isoformat() if user.date_joined else None,
-        "is_active": user.is_active,
-        "is_staff": user.is_staff,
-        "is_superuser": user.is_superuser,
-    }
-    
-    # Prepare base response data
-    response_data = {
-        "refresh": str(refresh),
-        "access": str(refresh.access_token),
-        "role": user.role,
-        "user": user_data  # Full user details here
-    }
-
-    # Check if user is not admin and get farm assignments
-    if user.role != 'admin':
-        try:
-            from farms.models import FarmUser
-            
-            farm_users = FarmUser.objects.filter(user=user).select_related('farm')
-            
-            if farm_users.exists():
-                farms = []
-                for farm_user in farm_users:
-                    farm_data = {
-                        "id": farm_user.farm.id,
-                        "name": farm_user.farm.name,
-                        "user_role": getattr(farm_user, 'role', 'employee'),
-                        "farm_user_id": farm_user.id,
-                        "is_active": getattr(farm_user.farm, 'is_active', True),
-                    }
-                    
-                    # Add optional farm fields if they exist
-                    optional_fields = ['location', 'plus_code', 'description', 'area', 'crop_type']
-                    for field in optional_fields:
-                        if hasattr(farm_user.farm, field):
-                            farm_data[field] = getattr(farm_user.farm, field, '')
-                    
-                    farms.append(farm_data)
-                
-                response_data["farms"] = farms
-                response_data["total_farms"] = len(farms)
-                
-                # Set default farm if only one exists
-                if len(farms) == 1:
-                    response_data["default_farm_id"] = farms[0]["id"]
-                    
-            else:
-                response_data["farms"] = []
-                response_data["total_farms"] = 0
-                response_data["message"] = "No farms assigned to this user. Please contact your administrator."
-                
-        except Exception as e:
-            # Handle any import or database errors gracefully
-            response_data["farms"] = []
-            response_data["error"] = "Unable to fetch farm assignments"
-            print(f"Error fetching farms for user {user.id}: {str(e)}")
-
-    else:
-        # For admin users, you might want to return all farms or none
-        response_data["is_admin"] = True
-
-    return Response(response_data, status=status.HTTP_200_OK)
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])

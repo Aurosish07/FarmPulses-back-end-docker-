@@ -2,16 +2,16 @@ from django.urls import path
 
 from .views import (
     contact_detail, contacts_list_create, create_user, delete_user,
-    login_user, update_user, user_detail, verify_token, current_user,
+    LoginView, update_user, user_detail, verify_token, current_user,
     list_users, deactivate_user, user_deactivation_details, reactivate_user,
     # Role Permissions
     list_role_permissions, get_role_permissions_by_role, create_role_permission,
     update_role_permission, delete_role_permission, bulk_update_role_permissions,
-    get_user_permissions, initialize_default_permissions
+    get_user_permissions, initialize_default_permissions,
 )
 
 urlpatterns = [
-    path('login/', login_user, name='login'),
+    path('login/', LoginView.as_view(), name='login'),
     path('verify/', verify_token, name='verify-token'),
     path('users/me/', current_user, name='current_user'),
     path('users/', list_users, name='list_users'),

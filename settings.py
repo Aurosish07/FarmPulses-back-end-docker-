@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 from datetime import timedelta
+# from tkinter import TRUE
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -15,11 +16,15 @@ SECRET_KEY = 'django-insecure-gw4xz&gj+m+$(e%huwuv%*m&q%$-aax8emla8nlie5xia=hzh4
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+TRUE = True
 
-ALLOWED_HOSTS = []
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['64.227.178.133', 'localhost', '127.0.0.1']
 CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
 
+CORS_ALLOWED_ORIGINS = [
+    "https://farm-pulses-front-end.vercel.app",
+]
 # Application definition
 
 INSTALLED_APPS = [
@@ -46,8 +51,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',  # <-- should be here
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -169,12 +174,12 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-# CSRF trusted origins for frontend
-CSRF_TRUSTED_ORIGINS = [
-    "https://farm-pulses-front-end.vercel.app",
-]
-
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# CSRF trusted origins for frontend
+CSRF_TRUSTED_ORIGINS = [
+    "https://farm-pulses-front-end.vercel.app",
+]
