@@ -126,6 +126,16 @@ def create_farm(request):
     if request.user.role != 'admin':
         return Response({'error': 'You are not authorized to create a farm.'}, status=status.HTTP_403_FORBIDDEN)
 
+    # Check for duplicate farm name
+    name = request.data.get('name', '').strip()
+    short_name = request.data.get('short_name', '').strip()
+
+    if name and Farm.objects.filter(name__iexact=name, is_deleted=False).exists():
+        return Response({'error': 'A farm with this name already exists.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if short_name and Farm.objects.filter(short_name__iexact=short_name, is_deleted=False).exists():
+        return Response({'error': 'A farm with this short name already exists.'}, status=status.HTTP_400_BAD_REQUEST)
+
     serializer = FarmSerializer(data=request.data)
     if serializer.is_valid():
         farm = serializer.save()
@@ -146,6 +156,16 @@ def update_farm(request, farm_id):
         farm = Farm.objects.get(id=farm_id, is_deleted=False)
     except Farm.DoesNotExist:
         return Response({'error': 'Farm not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    # Check for duplicate farm name (excluding current farm)
+    name = request.data.get('name', '').strip()
+    short_name = request.data.get('short_name', '').strip()
+
+    if name and Farm.objects.filter(name__iexact=name, is_deleted=False).exclude(id=farm_id).exists():
+        return Response({'error': 'A farm with this name already exists.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if short_name and Farm.objects.filter(short_name__iexact=short_name, is_deleted=False).exclude(id=farm_id).exists():
+        return Response({'error': 'A farm with this short name already exists.'}, status=status.HTTP_400_BAD_REQUEST)
 
     serializer = FarmSerializer(farm, data=request.data, partial=True)
     if serializer.is_valid():

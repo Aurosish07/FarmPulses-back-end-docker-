@@ -5,6 +5,12 @@ from rest_framework import status  # type: ignore
 from rest_framework_simplejwt.tokens import RefreshToken  # type: ignore
 from rest_framework.pagination import PageNumberPagination
 from .models import CustomUser, Contact, UserDeactivation, RolePermission
+
+
+class ContactPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 from .serializers import ContactSerializer, RolePermissionSerializer
 from farms.models import FarmUser
 from django.db.models import Q
@@ -201,7 +207,7 @@ def create_user(request):
 
         # Check for unique user_id
         if CustomUser.objects.filter(user_id=user_id).exists():
-            return Response({"error": "User with this user_id already exists"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": f"User ID '{user_id}' already exists"}, status=status.HTTP_400_BAD_REQUEST)
 
     # Validate DOB (18+ years)
     try:
@@ -396,7 +402,7 @@ def list_users(request):
     page_size = request.GET.get('page_size', None)
 
     users = CustomUser.objects.all().values(
-        "id", "email", "first_name", "last_name", "dob", "gender", "address",
+        "id", "user_id", "email", "first_name", "last_name", "dob", "gender", "address",
         "identity_number", "proof_type", "contact1", "contact2",
         "emergency_contact", "role", "date_of_joining", "is_active"
     )
